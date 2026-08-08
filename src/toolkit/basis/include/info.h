@@ -74,6 +74,15 @@ ReadSystemInfo(const std::string info_file) -> std::vector<AtomInfo> {
     return info;
 }
 
+enum class NonbondedMethod {
+    NoCutoff = 0,
+    CutoffNonPeriodic = 1,
+    CutoffPeriodic = 2,
+    Ewald = 3,
+    PME = 4,
+    LJPME = 5
+};
+
 struct Topology {
     int n;
     std::vector<int> index;
@@ -90,15 +99,6 @@ struct Topology {
     std::vector<double> expair_sigma;
 
     std::vector<std::string> names;
-
-    enum class NonbondedMethod {
-        NoCutoff = 0,
-        CutoffNonPeriodic = 1,
-        CutoffPeriodic = 2,
-        Ewald = 3,
-        PME = 4,
-        LJPME = 5
-    };
 
     double pme_alpha;
 };

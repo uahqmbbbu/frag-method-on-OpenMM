@@ -26,6 +26,7 @@ class INI_V2 {
     // [simulation setup]
     bool pbc;
     double boxsize;
+    NonbondedMethod nonbonded = NonbondedMethod::NoCutoff;
     double cutoff;
     bool shakeH;
     bool minimize;
@@ -91,17 +92,20 @@ inline INI_V2::INI_V2(const std::string &ini_file) {
     auto ieq = [](char a, char b) -> bool {
         return std::tolower(a) == std::tolower(b);
     };
+    auto ieq_str = [&](const std::string &a, const std::string &b) -> bool {
+        if (a.size() != b.size()) return false;
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            if (!ieq(a[i], b[i])) return false;
+        }
+        return true;
+    };
     auto to_bool = [&](const std::string &s) -> bool {
         if (s == "1") return true;
         if (s == "0") return false;
 
-        if (s.size() == 4 and ieq(s[0], 't') and ieq(s[1], 'r') and
-            ieq(s[2], 'u') and ieq(s[3], 'e'))
-            return true;
+        if (ieq_str(s, "true")) return true;
 
-        if (s.size() == 5 and ieq(s[0], 'f') and ieq(s[1], 'a') and
-            ieq(s[2], 'l') and ieq(s[3], 's') and ieq(s[4], 'e'))
-            return false;
+        if (ieq_str(s, "false")) return false;
 
         return false;
     };
@@ -150,6 +154,23 @@ inline INI_V2::INI_V2(const std::string &ini_file) {
         // [simulation setup]
         if (key == "pbc") pbc = to_bool(value);
         if (key == "boxsize") boxsize = std::stod(value);
+        if (key == "nonbonded") {
+            if (ieq_str(value, "nocutoff")) {
+                nonbonded = NonbondedMethod::NoCutoff;
+            } else if (ieq_str(value, "cutoffnonperiodic")) {
+                nonbonded = NonbondedMethod::CutoffNonPeriodic;
+            } else if (ieq_str(value, "cutoffperiodic")) {
+                nonbonded = NonbondedMethod::CutoffPeriodic;
+            } else if (ieq_str(value, "ewald")) {
+                nonbonded = NonbondedMethod::Ewald;
+            } else if (ieq_str(value, "pme")) {
+                nonbonded = NonbondedMethod::PME;
+            } else if (ieq_str(value, "ljpme")) {
+                nonbonded = NonbondedMethod::LJPME;
+            } else {
+                nonbonded = NonbondedMethod::NoCutoff;
+            }
+        }
         if (key == "cutoff") cutoff = std::stod(value);
         if (key == "shakeH") shakeH = to_bool(value);
         if (key == "minimize") minimize = to_bool(value);
@@ -218,6 +239,14 @@ inline auto INI_V2::PrintINI(std::ostream &os) const -> void {
     os << "[simulation setup]\n";
     os << "pbc: " << pbc << "\n";
     os << "box size: " << boxsize << "\n";
+    os << "nonbonded: ";
+    if (nonbonded == NonbondedMethod::NoCutoff) os << "nocutoff\n";
+    if (nonbonded == NonbondedMethod::CutoffNonPeriodic)
+        os << "cutoffnonperiodic\n";
+    if (nonbonded == NonbondedMethod::CutoffPeriodic) os << "cutoffperiodic\n";
+    if (nonbonded == NonbondedMethod::Ewald) os << "ewald\n";
+    if (nonbonded == NonbondedMethod::PME) os << "pme\n";
+    if (nonbonded == NonbondedMethod::LJPME) os << "ljpme\n";
     os << "cutoff: " << cutoff << "\n";
     os << "shakeH: " << shakeH << "\n";
     os << "minimize: " << minimize << "\n";
