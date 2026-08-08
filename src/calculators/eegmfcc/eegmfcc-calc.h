@@ -5,6 +5,7 @@
 #include "calculator.h"
 #include "info.h"
 #include "ini.h"
+#include "nonbonded-calc.h"
 #include "uds.h"
 #include "unit.h"
 
@@ -33,7 +34,9 @@ class EEGMFCCCalculator : public Calculator {
     const std::vector<std::map<int, int>> client_type_map = ini.client_type_map;
 
     const bool pbc = ini.pbc;
+    const toolkit::NonbondedMethod nonbonded_method = ini.nonbonded;
     const double cutoff = ini.cutoff;
+    const double cutsq = cutoff * cutoff;
 
     // topo中得到
     toolkit::Topology topo;
@@ -82,18 +85,8 @@ class EEGMFCCCalculator : public Calculator {
                          const int res_post) -> std::array<double, 3>;
 
     // coul/lj
-    auto
-    ComputePair(const vec3 *pos, const int idxi, const int idxj,
-                const double cutoff) -> std::tuple<double, std::vector<double>>;
-
-    auto ComputeCoulomb(const double rinv,
-                        const double qq_prod) -> std::array<double, 2>;
-    auto ComputeCoulombErf(const double r, const double rinv,
-                           const double qq_prod) -> std::array<double, 2>;
-    auto ComputeCoulombErfc(const double r, const double rinv,
-                            const double qq_prod) -> std::array<double, 2>;
-    auto ComputeLj(const double r2inv, const double lj1, const double lj2,
-                   const double lj3, const double lj4) -> std::array<double, 2>;
+    auto ComputePair(const vec3 *pos, const int idxi, const int idxj)
+        -> std::tuple<double, std::vector<double>>;
 };
 
 inline EEGMFCCCalculator::EEGMFCCCalculator(

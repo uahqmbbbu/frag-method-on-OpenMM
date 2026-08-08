@@ -92,107 +92,24 @@ auto EEGMFCCCalculator::AddPostHydrogen(const vec3 *pos, const int res_main,
     return AddHydrogen(pos_main, pos_post, CHLength);
 }
 
-auto ComputePair(const double rsq, const double qq_prod, const double lj1,
-                 const double lj2, const double lj3,
-                 const double lj4) -> std::array<double, 2> {
-    const double r2inv = 1.0 / rsq;
-    const double r6inv = r2inv * r2inv * r2inv;
-
-    const double e_coul = qq_prod * sqrt(r2inv);
-    const double f_coul = e_coul;
-
-    const double e_lj = r6inv * (lj3 * r6inv - lj4);
-    const double f_lj = r6inv * (lj1 * r6inv - lj2);
-
-    const double epair = e_coul + e_lj;
-    const double fpair = (f_coul + f_lj) * r2inv;
-    return {epair, fpair};
-}
-
-auto EEGMFCCCalculator::ComputeCoulomb(const double rinv, const double qq_prod)
-    -> std::array<double, 2> {
-    const double e_coul = qq_prod * rinv;
-    const double f_coul = e_coul;
-
-    return {e_coul, f_coul};
-}
-
-constexpr double PI = 3.141592653589793;
-constexpr double TWO_OVER_SQRT_PI = 1.128379167095513;
-
-inline auto fast_erfc(double x, double expsq) -> double {
-    const double p = 0.3275911;
-    const double a1 = 0.254829592;
-    const double a2 = -0.284496736;
-    const double a3 = 1.421413741;
-    const double a4 = -1.453152027;
-    const double a5 = 1.061405429;
-
-    double t = 1.0 / (1.0 + p * x);
-    double poly = t * (a1 + t * (a2 + t * (a3 + t * (a4 + t * a5))));
-    return poly * expsq;
-}
-
-auto EEGMFCCCalculator::ComputeCoulombErf(const double r, const double rinv,
-                                          const double qq_prod)
-    -> std::array<double, 2> {
-
-    const double x = topo.pme_alpha * r;
-    const double expsq = std::exp(-x * x);
-    const double erfc_val = fast_erfc(x, expsq);
-    const double erf_val = 1.0 - erfc_val;
-
-    const double prefactor = qq_prod * rinv;
-    const double e_erf = prefactor * erf_val;
-    const double f_erf = prefactor * (erf_val - TWO_OVER_SQRT_PI * x * expsq);
-
-    return {e_erf, f_erf};
-}
-
-auto EEGMFCCCalculator::ComputeCoulombErfc(const double r, const double rinv,
-                                           const double qq_prod)
-    -> std::array<double, 2> {
-
-    const double x = topo.pme_alpha * r;
-    const double expsq = std::exp(-x * x);
-    const double erfc_val = fast_erfc(x, expsq);
-
-    const double prefactor = qq_prod * rinv;
-    const double e_erfc = prefactor * erfc_val;
-    const double f_erfc = prefactor * (erfc_val + TWO_OVER_SQRT_PI * x * expsq);
-
-    return {e_erfc, f_erfc};
-}
-
-auto EEGMFCCCalculator::ComputeLj(const double r2inv, const double lj1,
-                                  const double lj2, const double lj3,
-                                  const double lj4) -> std::array<double, 2> {
-    const double r6inv = r2inv * r2inv * r2inv;
-    const double e_lj = r6inv * (lj3 * r6inv - lj4);
-    const double f_lj = r6inv * (lj1 * r6inv - lj2);
-
-    return {e_lj, f_lj};
-}
-
 auto EEGMFCCCalculator::ComputePair(const vec3 *pos, const int idxi,
-                                    const int idxj, const double cutoff)
+                                    const int idxj)
     -> std::tuple<double, std::vector<double>> {
     const double dx = pos[idxi][0] - pos[idxj][0];
     const double dy = pos[idxi][1] - pos[idxj][1];
     const double dz = pos[idxi][2] - pos[idxj][2];
 
     const double rsq = dx * dx + dy * dy + dz * dz;
-    const double cutsq = cutoff * cutoff;
     if (rsq >= cutsq) { return {0.0, {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}}; }
 
     const std::size_t idx = idxi * N + idxj;
 
-    const double r = std::sqrt(rsq);
-    const double rinv = 1.0 / r;
+    const double rinv = 1.0 / std::sqrt(rsq);
     const double r2inv = rinv * rinv;
 
-    const auto eflj = ComputeLj(r2inv, lj1[idx], lj2[idx], lj3[idx], lj4[idx]);
-    const auto efcoul = ComputeCoulomb(rinv, qq_table[idx]);
+    const auto eflj = nonbonded::ComputeLj<2>(r2inv, lj1[idx], lj2[idx],
+                                             lj3[idx], lj4[idx]);
+    const auto efcoul = nonbonded::ComputeCoulomb<1>(rinv, qq_table[idx]);
 
     const auto epair = eflj[0] + efcoul[0];
     const auto fpair = (eflj[1] + efcoul[1]) * r2inv;
@@ -340,8 +257,7 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
         const auto &exclude = exclusion[k];
         const std::vector<int> particles_ = {exclude[0], exclude[1]};
 
-        const auto [energy_, force_] =
-            ComputePair(pos, exclude[0], exclude[1], cutoff);
+        const auto [energy_, force_] = ComputePair(pos, exclude[0], exclude[1]);
         pair_energy -= energy_;
         AccumulateForces(force_, particles_, -1);
     }
