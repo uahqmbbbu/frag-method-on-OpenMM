@@ -132,7 +132,6 @@ target_link_options(${toolbasis_target} PRIVATE
 add_subdirectory(src/platforms/reference)
 
 add_subdirectory(src/toolkit/uds)
-add_subdirectory(src/toolkit/md)
 
 add_subdirectory(src/calculators/eegmfcc)
 add_subdirectory(src/calculators/protein)
@@ -142,4 +141,4 @@ add_subdirectory(src/clients/hotpp)
 add_subdirectory(src/clients/hotpp-batch)
 add_subdirectory(src/clients/hotpp-hp)
 
-add_subdirectory(tests)
+add_subdirectory(md)
