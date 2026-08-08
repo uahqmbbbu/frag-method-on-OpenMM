@@ -1,3 +1,4 @@
 .cache/*
 build/*
 release/*
+COMMIT_MSG
