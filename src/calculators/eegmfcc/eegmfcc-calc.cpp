@@ -100,19 +100,9 @@ auto EEGMFCCCalculator::ComputePair(const vec3 *pos, const int idxi,
     const double dz = pos[idxi][2] - pos[idxj][2];
 
     const double rsq = dx * dx + dy * dy + dz * dz;
-    if (rsq >= cutsq) { return {0.0, {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}}; }
-
     const std::size_t idx = idxi * N + idxj;
-
-    const double rinv = 1.0 / std::sqrt(rsq);
-    const double r2inv = rinv * rinv;
-
-    const auto eflj = nonbonded::ComputeLj<2>(r2inv, lj1[idx], lj2[idx],
-                                             lj3[idx], lj4[idx]);
-    const auto efcoul = nonbonded::ComputeCoulomb<1>(rinv, qq_table[idx]);
-
-    const auto epair = eflj[0] + efcoul[0];
-    const auto fpair = (eflj[1] + efcoul[1]) * r2inv;
+    const auto [epair, fpair] = pair_function(
+        rsq, cutsq, qq_table[idx], lj1[idx], lj2[idx], lj3[idx], lj4[idx]);
 
     const double fxi = fpair * dx;
     const double fyi = fpair * dy;

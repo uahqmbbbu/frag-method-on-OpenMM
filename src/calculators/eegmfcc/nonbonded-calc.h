@@ -45,6 +45,43 @@ inline auto ComputeLj(const double rpinv, const double lj1, const double lj2,
     return {e_lj, f_lj};
 }
 
+using PairFunction = std::array<double, 2> (*)(double, double, double, double,
+                                               double, double, double);
+
+inline auto ComputePairAll(const double rsq, const double, const double qq_prod,
+                           const double lj1, const double lj2, const double lj3,
+                           const double lj4) -> std::array<double, 2> {
+    const double r2inv = 1.0 / rsq;
+    const auto coulomb = ComputeCoulomb<2>(r2inv, qq_prod);
+    const auto lj = ComputeLj<2>(r2inv, lj1, lj2, lj3, lj4);
+    return {coulomb[0] + lj[0], (coulomb[1] + lj[1]) * r2inv};
+}
+
+inline auto ComputePairCutoff(const double rsq, const double cutsq,
+                              const double qq_prod, const double lj1,
+                              const double lj2, const double lj3,
+                              const double lj4) -> std::array<double, 2> {
+    if (rsq >= cutsq) return {0.0, 0.0};
+    return ComputePairAll(rsq, cutsq, qq_prod, lj1, lj2, lj3, lj4);
+}
+
+inline auto ComputePairEwaldPme(const double rsq, const double cutsq,
+                                const double qq_prod, const double lj1,
+                                const double lj2, const double lj3,
+                                const double lj4) -> std::array<double, 2> {
+    const double r2inv = 1.0 / rsq;
+    const auto coulomb = ComputeCoulomb<2>(r2inv, qq_prod);
+
+    double energy = coulomb[0];
+    double force = coulomb[1];
+    if (rsq < cutsq) {
+        const auto lj = ComputeLj<2>(r2inv, lj1, lj2, lj3, lj4);
+        energy += lj[0];
+        force += lj[1];
+    }
+    return {energy, force * r2inv};
+}
+
 constexpr double TWO_OVER_SQRT_PI = 1.128379167095513;
 
 inline auto fast_erfc(double x, double expsq) -> double {

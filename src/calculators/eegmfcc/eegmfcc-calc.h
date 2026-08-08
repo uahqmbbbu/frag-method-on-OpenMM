@@ -37,6 +37,8 @@ class EEGMFCCCalculator : public Calculator {
     const toolkit::NonbondedMethod nonbonded_method = ini.nonbonded;
     const double cutoff = ini.cutoff;
     const double cutsq = cutoff * cutoff;
+    nonbonded::PairFunction pair_function = nonbonded::ComputePairAll;
+    auto InitNonbonded() -> void;
 
     // topo中得到
     toolkit::Topology topo;
@@ -85,8 +87,8 @@ class EEGMFCCCalculator : public Calculator {
                          const int res_post) -> std::array<double, 3>;
 
     // coul/lj
-    auto ComputePair(const vec3 *pos, const int idxi, const int idxj)
-        -> std::tuple<double, std::vector<double>>;
+    auto ComputePair(const vec3 *pos, const int idxi,
+                     const int idxj) -> std::tuple<double, std::vector<double>>;
 };
 
 inline EEGMFCCCalculator::EEGMFCCCalculator(
@@ -103,12 +105,30 @@ inline EEGMFCCCalculator::~EEGMFCCCalculator() {
 }
 
 inline auto EEGMFCCCalculator::Initialize() -> void {
+    InitNonbonded();
     InitClient();
     PreFrag();
     PreCalc();
     PreMap();
     std::cout << "Initialized EEGMFCCCalculator." << std::endl;
 };
+
+inline auto EEGMFCCCalculator::InitNonbonded() -> void {
+    switch (nonbonded_method) {
+    case toolkit::NonbondedMethod::NoCutoff:
+    case toolkit::NonbondedMethod::LJPME:
+        pair_function = nonbonded::ComputePairAll;
+        break;
+    case toolkit::NonbondedMethod::CutoffNonPeriodic:
+    case toolkit::NonbondedMethod::CutoffPeriodic:
+        pair_function = nonbonded::ComputePairCutoff;
+        break;
+    case toolkit::NonbondedMethod::Ewald:
+    case toolkit::NonbondedMethod::PME:
+        pair_function = nonbonded::ComputePairEwaldPme;
+        break;
+    }
+}
 
 inline auto EEGMFCCCalculator::InitClient() -> void {
     const int listen_fd = uds::server::StartServer(client_socket);
