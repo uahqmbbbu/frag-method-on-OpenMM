@@ -1,0 +1,3 @@
+// #define SERVER_CLIENT_CXX_IMPLEMENT
+// #define SERVER_CLIENT_PYTHON_BINDING
+#include "ipc.h"

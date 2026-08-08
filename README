@@ -1,0 +1,33 @@
+1. 环境
+conda install
+python=3.10 \
+gxx_linux-64=12 \
+gcc_linux-64=12 \
+cuda-version=12.1 \
+cuda-nvcc=12.1 \
+cuda-cudart-dev=12.1 \
+cuda-libraries-dev=12.1 \
+cuda-cccl=12.1 \
+libcublas-dev=12.1 \
+libcurand-dev \
+libcusolver-dev \
+libcusparse-dev=12.1 \
+libcufft-dev \
+openmm \
+-c conda-forge -c nvidia/label/cuda-12.1.0 
+
+pip install torch==2.4.1 torchvision==0.19.1 torchaudio==2.4.1 --index-url https://download.pytorch.org/whl/cu121
+# 主要用pip安装torch
+# conda install pytorch==2.4.1 torchvision==0.19.1 torchaudio==2.4.1 pytorch-cuda=12.1 -c pytorch -c nvidia
+
+2. 编译
+更改compile.sh里CUDA_DIR, TORCH_DIR
+关于CUDA环境，最好是集群/超算本身就有，然后conda环境中也安装
+也即CUDA_DIR指定为集群/超算登录机上的cuda
+CUDA_ARCH和TORCH_CUDA_ARCH_LIST可以根据实际使用的显卡架构更换，目前已包括V100同代、A100同代、3080同代卡，不写只是降低效率，不影响使用
+
+3. 运行
+先使用script/prepare.py，python prepare.py input.ini，通过python生成程序运行所需的经典力场的参数文件
+prepare.py里可以指定使用的控温控压，nonbonded项使用的方法等具体设定
+再参考script/example-input.ini书写输入文件
+script/run.sh是参考运行脚本
