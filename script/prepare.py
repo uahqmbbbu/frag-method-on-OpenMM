@@ -1,7 +1,8 @@
 import sys
 import os
 from openmm import MonteCarloBarostat, XmlSerializer, LangevinIntegrator, Platform, Context, State
-from openmm.app import CutoffNonPeriodic, NoCutoff, PDBFile, PDBxFile, ForceField, PME, HBonds
+from openmm.app import (CutoffNonPeriodic, CutoffPeriodic, Ewald, HBonds,
+                        LJPME, NoCutoff, PME, PDBFile, PDBxFile, ForceField)
 from openmm.vec3 import Vec3
 
 CONFIG = {}
@@ -49,21 +50,38 @@ def CreateSystem():
     system = None
     restraint = None
     CUTOFF = float(CONFIG["cutoff"])
+    NONBONDED_METHODS = {
+        "nocutoff": NoCutoff,
+        "cutoffnonperiodic": CutoffNonPeriodic,
+        "cutoffperiodic": CutoffPeriodic,
+        "ewald": Ewald,
+        "pme": PME,
+        "ljpme": LJPME,
+    }
+    nonbonded_name = CONFIG.get("nonbonded", "nocutoff").lower()
+    if nonbonded_name not in NONBONDED_METHODS:
+        raise ValueError(
+            "Unknown nonbonded method: " + CONFIG.get("nonbonded", "")
+        )
+    nonbonded_method = NONBONDED_METHODS[nonbonded_name]
+    if nonbonded_name in {"cutoffperiodic", "ewald", "pme", "ljpme"} and not PBC:
+        raise ValueError(
+            nonbonded_name + " requires pbc = 1"
+        )
     if int(CONFIG["shakeH"]):
         restraint = HBonds
 
-    if PBC:
+    if nonbonded_name == "nocutoff":
         system = forcefield.createSystem(
             pdb.topology,
-            nonbondedMethod=PME, # type: ignore[arg-type]
-            nonbondedCutoff=CUTOFF,
+            nonbondedMethod=nonbonded_method,
             constraints=restraint,
         )
     else:
-    # 将 CutoffNonPeriodic 修改为 NoCutoff
         system = forcefield.createSystem(
             pdb.topology,
-            nonbondedMethod=NoCutoff,
+            nonbondedMethod=nonbonded_method,
+            nonbondedCutoff=CUTOFF,
             constraints=restraint,
         )
 
