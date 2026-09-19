@@ -1,18 +1,14 @@
 #! /usr/bin/bash
 
-printf "CONDA_PREFIX: $CONDA_PREFIX\n"
+printf "Before compile, please check listed env available:
+CUDA_HOME
+TORCH_HOME
+CC
+CXX
+NVCC\n"
 
-export CUDA_HOME=/home/public/cuda-12.1
-export CUDA_HOME=/public/software/compiler/cuda-12.1
-export CUDA_HOME=/home/jinfeng/soft/cuda-12.1
-
-export TORCH_HOME=$CONDA_PREFIX/lib/python3.10/site-packages/torch
-export TORCH_HOME=/home/public/soft/libtorch-cxx11-2.4.1-cu121/
+export OPENMM_PLUGIN_DIR=$CONDA_PREFIX/lib/plugins
 export LD_LIBRARY_PATH=$TORCH_HOME/lib:$LD_LIBRARY_PATH
-
-export CC=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc
-export CXX=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++
-export NVCC=$CUDA_HOME/bin/nvcc
 
 export CUDA_ARCH="70;80;86"
 export TORCH_CUDA_ARCH_LIST="7.0 8.0 8.6"
@@ -50,5 +46,3 @@ cmake ../ \
 make -j
 make install
 cd ../
-
-export OPENMM_PLUGIN_DIR=$CONDA_PREFIX/lib/plugins
