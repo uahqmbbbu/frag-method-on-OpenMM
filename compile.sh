@@ -2,19 +2,17 @@
 
 printf "CONDA_PREFIX: $CONDA_PREFIX\n"
 
-#export CUDA_DIR=/public/software/compiler/cuda-12.1
-#export CUDA_DIR=/home/jinfeng/soft/cuda-12.1
-#export TORCH_DIR=$CONDA_PREFIX/lib/python3.10/site-packages/torch
-export CUDA_DIR=/home/public/cuda-12.1
-export TORCH_DIR=/home/public/soft/libtorch-cxx11-2.4.1-cu121/
-export LD_LIBRARY_PATH=$TORCH_DIR/lib:$LD_LIBRARY_PATH
+export CUDA_HOME=/home/public/cuda-12.1
+export CUDA_HOME=/public/software/compiler/cuda-12.1
+export CUDA_HOME=/home/jinfeng/soft/cuda-12.1
 
-export CUDA_HOME=$CUDA_DIR
-export TORCH_HOME=$TORCH_DIR
+export TORCH_HOME=$CONDA_PREFIX/lib/python3.10/site-packages/torch
+export TORCH_HOME=/home/public/soft/libtorch-cxx11-2.4.1-cu121/
+export LD_LIBRARY_PATH=$TORCH_HOME/lib:$LD_LIBRARY_PATH
 
 export CC=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-gcc
 export CXX=$CONDA_PREFIX/bin/x86_64-conda-linux-gnu-g++
-export NVCC=$CUDA_DIR/bin/nvcc
+export NVCC=$CUDA_HOME/bin/nvcc
 
 export CUDA_ARCH="70;80;86"
 export TORCH_CUDA_ARCH_LIST="7.0 8.0 8.6"
