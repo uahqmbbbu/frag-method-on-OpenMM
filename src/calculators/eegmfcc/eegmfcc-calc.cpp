@@ -62,8 +62,7 @@ auto EEGMFCCCalculator::AddHydrogen(const vec3 pos_main, const vec3 pos_con,
 }
 
 auto EEGMFCCCalculator::AddPrevHydrogen(const vec3 *pos, const int res_main,
-                                        const int res_prev)
-    -> std::array<double, 3> {
+                                        const int res_prev) -> CapHydrogen {
     auto &frag_main = frag_atom[res_main];
     auto &frag_prev = frag_atom[res_prev];
 
@@ -74,12 +73,12 @@ auto EEGMFCCCalculator::AddPrevHydrogen(const vec3 *pos, const int res_main,
     const vec3 pos_prev = pos[atom_prev];
 
     const double OHLength = 0.098;
-    return AddHydrogen(pos_main, pos_prev, OHLength);
+    return {AddHydrogen(pos_main, pos_prev, OHLength), atom_main, atom_prev,
+            OHLength};
 }
 
 auto EEGMFCCCalculator::AddPostHydrogen(const vec3 *pos, const int res_main,
-                                        const int res_post)
-    -> std::array<double, 3> {
+                                        const int res_post) -> CapHydrogen {
     auto &frag_main = frag_atom[res_main];
     auto &frag_post = frag_atom[res_post];
 
@@ -89,7 +88,8 @@ auto EEGMFCCCalculator::AddPostHydrogen(const vec3 *pos, const int res_main,
     const vec3 pos_post = pos[atom_post];
 
     const double CHLength = 0.109;
-    return AddHydrogen(pos_main, pos_post, CHLength);
+    return {AddHydrogen(pos_main, pos_post, CHLength), atom_main, atom_post,
+            CHLength};
 }
 
 auto EEGMFCCCalculator::ComputePair(const vec3 *pos, const int idxi,
@@ -147,9 +147,10 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
             type_.emplace_back(client_type_map[client_idx].at(1));
         };
 
-    auto AccumulateForces = [&force](const std::vector<double> &force_,
-                                     const std::vector<int> &particles_,
-                                     const double factor) {
+    auto AccumulateForces = [&force, &pos](const std::vector<double> &force_,
+                                           const std::vector<int> &particles_,
+                                           const std::vector<CapHydrogen> &caps_,
+                                           const double factor) {
         for (std::size_t nn = 0; nn < particles_.size(); ++nn) {
             auto idx = particles_[nn];
             double fx = factor * force_[3 * nn + 0];
@@ -159,6 +160,37 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
             force[idx][1] += fy;
             force[idx][2] += fz;
         }
+
+        // 帽氢力的链式回传: x_H = x_main + (L/r)(x_con - x_main)
+        // dE/dx_con  += (L/r)(F_H - u(u·F_H))
+        // dE/dx_main += F_H - (L/r)(F_H - u(u·F_H)), u = (x_con - x_main)/r
+        for (std::size_t k = 0; k < caps_.size(); ++k) {
+            const auto &cap = caps_[k];
+            const std::size_t base = 3 * (particles_.size() + k);
+            const double fx = factor * force_[base + 0];
+            const double fy = factor * force_[base + 1];
+            const double fz = factor * force_[base + 2];
+
+            const double dx = pos[cap.con_atom][0] - pos[cap.main_atom][0];
+            const double dy = pos[cap.con_atom][1] - pos[cap.main_atom][1];
+            const double dz = pos[cap.con_atom][2] - pos[cap.main_atom][2];
+            const double r =
+                std::sqrt(dx * dx + dy * dy + dz * dz);
+            const double ux = dx / r, uy = dy / r, uz = dz / r;
+            const double scale = cap.length / r;
+            const double udotf = ux * fx + uy * fy + uz * fz;
+
+            const double tx = scale * (fx - ux * udotf);
+            const double ty = scale * (fy - uy * udotf);
+            const double tz = scale * (fz - uz * udotf);
+
+            force[cap.con_atom][0] += tx;
+            force[cap.con_atom][1] += ty;
+            force[cap.con_atom][2] += tz;
+            force[cap.main_atom][0] += fx - tx;
+            force[cap.main_atom][1] += fy - ty;
+            force[cap.main_atom][2] += fz - tz;
+        }
     };
 
     double eegmfcc_energy = 0.0;
@@ -167,9 +199,11 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
     std::vector<std::vector<std::vector<int>>> batch_particles;
     std::vector<std::vector<uds::InputMessage>> batch_input;
     std::vector<std::vector<int>> batch_accum;
+    std::vector<std::vector<std::vector<CapHydrogen>>> batch_caps;
     batch_particles.resize(num_clients);
     batch_input.resize(num_clients);
     batch_accum.resize(num_clients);
+    batch_caps.resize(num_clients);
 
     for (int i = 0; i < regions.size(); ++i) {
         const int res_begin = regions[i].begin;
@@ -183,19 +217,23 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
                 PrepareBasicInput({ii - 1, ii, ii + 1}, pos, client_idx);
 
             // 加氢
+            std::vector<CapHydrogen> caps_;
             if (ii != res_begin + 1) {
                 const auto h_prev = AddPrevHydrogen(pos, ii - 1, ii - 2);
-                AppendHydrogen(coord_, type_, h_prev, client_idx);
+                AppendHydrogen(coord_, type_, h_prev.coord, client_idx);
+                caps_.emplace_back(h_prev);
             }
             if (ii != res_end - 1) {
                 const auto h_post = AddPostHydrogen(pos, ii + 1, ii + 2);
-                AppendHydrogen(coord_, type_, h_post, client_idx);
+                AppendHydrogen(coord_, type_, h_post.coord, client_idx);
+                caps_.emplace_back(h_post);
             }
 
             DumpXYZ("./debug/capbody_" + std::to_string(ii) + ".xyz", coord_,
                     type_);
             batch_accum[client_idx].emplace_back(1);
             batch_particles[client_idx].emplace_back(std::move(particles_));
+            batch_caps[client_idx].emplace_back(std::move(caps_));
             batch_input[client_idx].push_back(
                 {static_cast<uds::ui32>(type_.size()), box, type_, coord_});
         }
@@ -206,13 +244,15 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
                 PrepareBasicInput({ii, ii + 1}, pos, client_idx);
             const auto h_prev = AddPrevHydrogen(pos, ii, ii - 1);
             const auto h_post = AddPostHydrogen(pos, ii + 1, ii + 2);
-            AppendHydrogen(coord_, type_, h_prev, client_idx);
-            AppendHydrogen(coord_, type_, h_post, client_idx);
+            AppendHydrogen(coord_, type_, h_prev.coord, client_idx);
+            AppendHydrogen(coord_, type_, h_post.coord, client_idx);
+            std::vector<CapHydrogen> caps_ = {h_prev, h_post};
 
             DumpXYZ("./debug/concap_" + std::to_string(ii) + ".xyz", coord_,
                     type_);
             batch_accum[client_idx].emplace_back(-1);
             batch_particles[client_idx].emplace_back(std::move(particles_));
+            batch_caps[client_idx].emplace_back(std::move(caps_));
             batch_input[client_idx].push_back(
                 {static_cast<uds::ui32>(type_.size()), box, type_, coord_});
         }
@@ -237,7 +277,7 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
             client_energy += output.energy * batch_accum[i][nn];
             if (!need_force or batch_particles[i].empty()) continue;
             AccumulateForces(output.force, batch_particles[i][nn],
-                             batch_accum[i][nn]);
+                             batch_caps[i][nn], batch_accum[i][nn]);
         }
         eegmfcc_energy += client_energy;
     }
@@ -249,7 +289,7 @@ auto EEGMFCCCalculator::Execute(const std::vector<double> &box,
 
         const auto [energy_, force_] = ComputePair(pos, exclude[0], exclude[1]);
         pair_energy -= energy_;
-        AccumulateForces(force_, particles_, -1);
+        AccumulateForces(force_, particles_, {}, -1);
     }
     eegmfcc_energy += pair_energy;
 

@@ -14,6 +14,15 @@
 #include <algorithm>
 #include <cmath>
 
+// 帽氢: 坐标 + 力链式回传所需的锚点信息
+// x_H = x_main + (length/r)(x_con - x_main), r = |x_con - x_main|
+struct CapHydrogen {
+    std::array<double, 3> coord;
+    int main_atom;
+    int con_atom;
+    double length;
+};
+
 class EEGMFCCCalculator : public Calculator {
   public:
     EEGMFCCCalculator(const toolkit::INI_V2 &ini_outside,
@@ -82,9 +91,9 @@ class EEGMFCCCalculator : public Calculator {
     auto AddHydrogen(const vec3 pos_main, const vec3 pos_con,
                      const double length) -> std::array<double, 3>;
     auto AddPrevHydrogen(const vec3 *pos, const int res_main,
-                         const int res_prev) -> std::array<double, 3>;
+                         const int res_prev) -> CapHydrogen;
     auto AddPostHydrogen(const vec3 *pos, const int res_main,
-                         const int res_post) -> std::array<double, 3>;
+                         const int res_post) -> CapHydrogen;
 
     // coul/lj
     auto ComputePair(const vec3 *pos, const int idxi,
