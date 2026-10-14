@@ -4,8 +4,7 @@ printf "Before compile, please check listed env available:
 CUDA_HOME
 TORCH_HOME
 CC
-CXX
-NVCC\n"
+CXX\n"
 
 export OPENMM_PLUGIN_DIR=$CONDA_PREFIX/lib/plugins
 export LD_LIBRARY_PATH=$TORCH_HOME/lib:$LD_LIBRARY_PATH
@@ -37,7 +36,7 @@ cmake ../ \
     -D CMAKE_CXX_COMPILER=$CXX \
     -D CUDATOOLKIT_ROOT=$CUDA_HOME \
     -D CMAKE_CUDA_HOST_COMPILER=$CC \
-    -D CMAKE_CUDA_COMPILER=$NVCC \
+    -D CMAKE_CUDA_COMPILER=$CUDA_HOME/bin/nvcc \
     -D CMAKE_BUILD_TYPE=Release \
     -D CMAKE_CXX_FLAGS_RELEASE="-O2 -march=native -fopenmp" \
     -D CMAKE_CUDA_ARCHITECTURES="$CUDA_ARCH" \
